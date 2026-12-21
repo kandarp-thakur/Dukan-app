@@ -21,7 +21,6 @@ import Dashboard from './pages/Dashboard';
 import Reports from './pages/Reports';
 import PublicInvoice from './pages/PublicInvoice';
 import PublicLayout from './components/PublicLayout';
-import LandingPage from './pages/LandingPage';
 
 function ProtectedRoutes() {
   const { user, loading } = useAuth();
@@ -70,7 +69,7 @@ export default function App() {
       <BrowserRouter>
         <Routes>
           <Route element={<PublicLayout />}>
-            <Route path="/" element={<LandingPage />} />
+            <Route path="/" element={<Navigate to="/login" replace />} />
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
           </Route>

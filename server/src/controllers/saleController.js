@@ -31,34 +31,40 @@ exports.createSale = async (req, res) => {
             .json({ success: false, message: 'Credit sales require a customer (khata)' });
     }
 
-    let customer = null;
-    if (customerId) {
-        customer = await Customer.findOne({ _id: customerId, businessId: req.businessId });
-        if (!customer) {
-            return res.status(400).json({ success: false, message: 'Customer not found' });
-        }
+    const productItems = items.filter((item) => item.productId);
+    const productIds = productItems.map((item) => item.productId);
+
+    const [customer, products, business] = await Promise.all([
+        customerId ? Customer.findOne({ _id: customerId, businessId: req.businessId }) : null,
+        productIds.length > 0
+            ? Product.find({ _id: { $in: productIds }, businessId: req.businessId })
+            : [],
+        Business.findById(req.businessId),
+    ]);
+
+    if (customerId && !customer) {
+        return res.status(400).json({ success: false, message: 'Customer not found' });
     }
 
     // Validate stock for all catalog items before writing anything.
-    const productItems = items.filter((item) => item.productId);
+    const productById = new Map(products.map((p) => [p._id.toString(), p]));
+    const stockRemaining = new Map(products.map((p) => [p._id.toString(), p.stockQty]));
     for (const item of productItems) {
-        const product = await Product.findOne({
-            _id: item.productId,
-            businessId: req.businessId,
-        });
+        const key = item.productId.toString();
+        const product = productById.get(key);
         if (!product) {
             return res.status(400).json({ success: false, message: `Product not found: ${item.name}` });
         }
-        if (product.stockQty < item.qty) {
+        const available = stockRemaining.get(key);
+        if (available < item.qty) {
             return res.status(400).json({
                 success: false,
-                message: `Insufficient stock for ${product.name}: ${product.stockQty} available, ${item.qty} requested`,
+                message: `Insufficient stock for ${product.name}: ${available} available, ${item.qty} requested`,
             });
         }
+        stockRemaining.set(key, available - item.qty);
     }
 
-    // Load the business once: GST rules need its GSTIN, numbering needs its prefix.
-    const business = await Business.findById(req.businessId);
     if (!business) {
         return res.status(404).json({ success: false, message: 'Business not found' });
     }
@@ -124,29 +130,39 @@ exports.createSale = async (req, res) => {
         date: date || undefined,
     });
 
-    // Decrement stock for catalog items.
-    for (const item of productItems) {
-        await Product.findByIdAndUpdate(item.productId, { $inc: { stockQty: -item.qty } });
-    }
-
-    // Credit sale: record the receivable in khata.
-    if (paymentMethod === 'credit' && customerId) {
-        await KhataEntry.create({
+    // Decrement stock for catalog items, record invoice, and record khata credit.
+    const postSaleTasks = [
+        Invoice.create({
             businessId: req.businessId,
-            customerId,
-            type: 'credit',
-            amount: sale.total,
             saleId: sale._id,
-            note: `Sale ${invoiceNumber}`,
-        });
-        await recomputeBalance(req.businessId, customerId);
+            invoiceNumber,
+        }),
+    ];
+    if (productItems.length > 0) {
+        postSaleTasks.push(
+            Product.bulkWrite(
+                productItems.map((item) => ({
+                    updateOne: {
+                        filter: { _id: item.productId, businessId: req.businessId },
+                        update: { $inc: { stockQty: -item.qty } },
+                    },
+                }))
+            )
+        );
     }
-
-    await Invoice.create({
-        businessId: req.businessId,
-        saleId: sale._id,
-        invoiceNumber,
-    });
+    if (paymentMethod === 'credit' && customerId) {
+        postSaleTasks.push(
+            KhataEntry.create({
+                businessId: req.businessId,
+                customerId,
+                type: 'credit',
+                amount: sale.total,
+                saleId: sale._id,
+                note: `Sale ${invoiceNumber}`,
+            }).then(() => recomputeBalance(req.businessId, customerId))
+        );
+    }
+    await Promise.all(postSaleTasks);
 
     return res.status(201).json({
         success: true,
@@ -165,17 +181,24 @@ exports.cancelSale = async (req, res) => {
     }
 
     sale.status = 'cancelled';
-    await sale.save();
+    const restoreOps = sale.items
+        .filter((item) => item.productId)
+        .map((item) => ({
+            updateOne: {
+                filter: { _id: item.productId, businessId: req.businessId },
+                update: { $inc: { stockQty: item.qty } },
+            },
+        }));
 
-    // Restore stock for catalog items.
-    for (const item of sale.items) {
-        if (item.productId) {
-            await Product.findByIdAndUpdate(item.productId, { $inc: { stockQty: item.qty } });
-        }
+    const cancelTasks = [
+        sale.save(),
+        KhataEntry.findOneAndDelete({ businessId: req.businessId, saleId: sale._id, type: 'credit' }),
+    ];
+    if (restoreOps.length > 0) {
+        cancelTasks.push(Product.bulkWrite(restoreOps));
     }
+    await Promise.all(cancelTasks);
 
-    // Reverse any khata credit created by this sale.
-    await KhataEntry.findOneAndDelete({ businessId: req.businessId, saleId: sale._id, type: 'credit' });
     if (sale.customerId) {
         await recomputeBalance(req.businessId, sale.customerId);
     }

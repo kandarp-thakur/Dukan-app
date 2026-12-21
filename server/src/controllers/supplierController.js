@@ -4,25 +4,29 @@ const Purchase = require('../models/Purchase');
 const SupplierPayment = require('../models/SupplierPayment');
 
 const recomputeSupplierBalance = async (businessId, supplierId) => {
-    const [purchaseAgg] = await Purchase.aggregate([
-        {
-            $match: {
-                businessId: new mongoose.Types.ObjectId(businessId),
-                supplierId: new mongoose.Types.ObjectId(supplierId),
-                status: 'completed',
-                paymentMethod: 'credit',
+    const businessObjectId = new mongoose.Types.ObjectId(businessId);
+    const supplierObjectId = new mongoose.Types.ObjectId(supplierId);
+    const [[purchaseAgg], [paymentAgg]] = await Promise.all([
+        Purchase.aggregate([
+            {
+                $match: {
+                    businessId: businessObjectId,
+                    supplierId: supplierObjectId,
+                    status: 'completed',
+                    paymentMethod: 'credit',
+                },
             },
-        },
-        { $group: { _id: null, total: { $sum: '$total' } } },
-    ]);
-    const [paymentAgg] = await SupplierPayment.aggregate([
-        {
-            $match: {
-                businessId: new mongoose.Types.ObjectId(businessId),
-                supplierId: new mongoose.Types.ObjectId(supplierId),
+            { $group: { _id: null, total: { $sum: '$total' } } },
+        ]),
+        SupplierPayment.aggregate([
+            {
+                $match: {
+                    businessId: businessObjectId,
+                    supplierId: supplierObjectId,
+                },
             },
-        },
-        { $group: { _id: null, total: { $sum: '$amount' } } },
+            { $group: { _id: null, total: { $sum: '$amount' } } },
+        ]),
     ]);
     const balance = (purchaseAgg ? purchaseAgg.total : 0) - (paymentAgg ? paymentAgg.total : 0);
     await Supplier.findByIdAndUpdate(supplierId, { balance });
@@ -79,16 +83,18 @@ exports.getStatement = async (req, res) => {
     if (!supplier) {
         return res.status(404).json({ success: false, message: 'Supplier not found' });
     }
-    const purchases = await Purchase.find({
-        businessId: req.businessId,
-        supplierId: req.params.id,
-        status: 'completed',
-    }).sort({ date: 1, createdAt: 1 });
-    const payments = await SupplierPayment.find({
-        businessId: req.businessId,
-        supplierId: req.params.id,
-    }).sort({ date: 1, createdAt: 1 });
-    const balance = await recomputeSupplierBalance(req.businessId, supplier._id);
+    const [purchases, payments, balance] = await Promise.all([
+        Purchase.find({
+            businessId: req.businessId,
+            supplierId: req.params.id,
+            status: 'completed',
+        }).sort({ date: 1, createdAt: 1 }),
+        SupplierPayment.find({
+            businessId: req.businessId,
+            supplierId: req.params.id,
+        }).sort({ date: 1, createdAt: 1 }),
+        recomputeSupplierBalance(req.businessId, supplier._id),
+    ]);
     return res.json({
         success: true,
         message: 'OK',
@@ -110,21 +116,25 @@ exports.createPurchase = async (req, res) => {
     });
     // Increment product stock for items that reference products
     const Product = require('../models/Product');
-    for (const item of items) {
-        if (item.productId) {
-            const product = await Product.findOne({
-                _id: item.productId,
-                businessId: req.businessId,
-            });
-            if (product) {
-                await Product.findByIdAndUpdate(product._id, { $inc: { stockQty: item.qty } });
-            }
-        }
+    const stockOps = items
+        .filter((item) => item.productId)
+        .map((item) => ({
+            updateOne: {
+                filter: { _id: item.productId, businessId: req.businessId },
+                update: { $inc: { stockQty: item.qty } },
+            },
+        }));
+    const postTasks = [];
+    if (stockOps.length > 0) {
+        postTasks.push(Product.bulkWrite(stockOps));
     }
     if (paymentMethod === 'credit') {
-        await recomputeSupplierBalance(req.businessId, supplier._id);
+        postTasks.push(recomputeSupplierBalance(req.businessId, supplier._id));
     }
-    const populated = await Purchase.findById(purchase._id).populate('supplierId', 'name');
+    const [populated] = await Promise.all([
+        Purchase.findById(purchase._id).populate('supplierId', 'name'),
+        ...postTasks,
+    ]);
     return res.status(201).json({
         success: true,
         message: 'Purchase recorded',

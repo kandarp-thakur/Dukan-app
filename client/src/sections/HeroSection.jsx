@@ -59,7 +59,7 @@ export default function HeroSection() {
                         Sales, invoices and khata — all in one place
                     </h1>
                     <p className="mt-4 text-lg text-gray-600">
-                        Acc App keeps your books simple: record sales and expenses, send GST invoices, track
+                        Birrau keeps your books simple: record sales and expenses, send GST invoices, track
                         customer khata and see your profit at a glance.
                     </p>
                     <div className="mt-8 flex flex-wrap gap-3">

@@ -89,17 +89,11 @@ async function seedDemo(options = {}) {
         Invoice.deleteMany({ businessId }),
     ]);
 
-    // 4. Catalog.
-    const products = [];
-    for (const p of SAMPLE_PRODUCTS) {
-        products.push(await Product.create({ businessId, ...p }));
-    }
-
-    // 5. Customers.
-    const customers = [];
-    for (const c of SAMPLE_CUSTOMERS) {
-        customers.push(await Customer.create({ businessId, ...c }));
-    }
+    // 4. Catalog & 5. Customers.
+    const [products, customers] = await Promise.all([
+        Promise.all(SAMPLE_PRODUCTS.map((p) => Product.create({ businessId, ...p }))),
+        Promise.all(SAMPLE_CUSTOMERS.map((c) => Customer.create({ businessId, ...c }))),
+    ]);
 
     // 6. Sales (with invoice numbers + stock decrement + khata for credit sales).
     let counter = 0;
@@ -129,23 +123,32 @@ async function seedDemo(options = {}) {
             invoiceNumber,
         });
 
-        for (const item of items) {
-            await Product.findByIdAndUpdate(item.productId, { $inc: { stockQty: -item.qty } });
-        }
+        const postSaleTasks = [
+            Product.bulkWrite(
+                items.map((item) => ({
+                    updateOne: {
+                        filter: { _id: item.productId },
+                        update: { $inc: { stockQty: -item.qty } },
+                    },
+                }))
+            ),
+            Invoice.create({ businessId, saleId: sale._id, invoiceNumber }),
+        ];
 
         if (s.paymentMethod === 'credit' && customer) {
-            await KhataEntry.create({
-                businessId,
-                customerId: customer._id,
-                type: 'credit',
-                amount: sale.total,
-                saleId: sale._id,
-                note: `Sale ${invoiceNumber}`,
-            });
-            await recomputeBalance(businessId, customer._id);
+            postSaleTasks.push(
+                KhataEntry.create({
+                    businessId,
+                    customerId: customer._id,
+                    type: 'credit',
+                    amount: sale.total,
+                    saleId: sale._id,
+                    note: `Sale ${invoiceNumber}`,
+                }).then(() => recomputeBalance(businessId, customer._id))
+            );
         }
 
-        await Invoice.create({ businessId, saleId: sale._id, invoiceNumber });
+        await Promise.all(postSaleTasks);
     }
 
     business.invoiceCounter = counter;

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { suppliersApi } from '../api/endpoints';
 import { formatINR, rupeesToPaise } from '../utils/money';
+import LedgerTable from '../components/LedgerTable';
 import { formatDate } from '../utils/format';
 import { Truck, Landmark } from 'lucide-react';
 
@@ -263,57 +264,30 @@ export default function SupplierDetail() {
                                     <p className="text-sm text-gray-500">Record a purchase or payment above.</p>
                                 </div>
                             ) : (
-                                <table className="glass-table">
-                                    <thead>
-                                        <tr>
-                                            <th>Date</th>
-                                            <th>Type</th>
-                                            <th>Details</th>
-                                            <th className="text-right">Amount</th>
-                                            <th className="text-right">Payable</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {rows.map((row, i) => {
-                                            const isPurchase = row.kind === 'purchase';
-                                            const details = isPurchase
-                                                ? row.purchase.items
-                                                    .map((it) => `${it.name} × ${it.qty}`)
-                                                    .join(', ')
-                                                : row.payment.note || 'Payment';
-                                            const credit = isPurchase && row.purchase.paymentMethod === 'credit';
-                                            const amountText = isPurchase
+                                <LedgerTable
+                                    detailsHeader="Details"
+                                    balanceHeader="Payable"
+                                    rows={rows.map((row) => {
+                                        const isPurchase = row.kind === 'purchase';
+                                        const credit = isPurchase && row.purchase.paymentMethod === 'credit';
+                                        return {
+                                            key: isPurchase ? row.purchase.id : (row.payment.id || row.date),
+                                            date: row.date,
+                                            badgeClass: isPurchase ? 'badge-neutral' : 'badge-success',
+                                            badgeLabel: isPurchase ? 'Purchase' : 'Payment',
+                                            details: isPurchase
+                                                ? row.purchase.items.map((it) => `${it.name} × ${it.qty}`).join(', ')
+                                                : row.payment.note || 'Payment',
+                                            amountClass: credit || !isPurchase ? 'text-red-600' : 'text-gray-600',
+                                            amountText: isPurchase
                                                 ? credit
                                                     ? `+${formatINR(row.purchase.total)}`
                                                     : `${formatINR(row.purchase.total)} (paid)`
-                                                : `-${formatINR(row.payment.amount)}`;
-                                            return (
-                                                <tr key={isPurchase ? row.purchase.id : row.payment.id || i}>
-                                                    <td className="text-gray-500">
-                                                        {formatDate(row.date)}
-                                                    </td>
-                                                    <td>
-                                                        <span
-                                                            className={`badge ${isPurchase ? 'badge-neutral' : 'badge-success'}`}
-                                                        >
-                                                            {isPurchase ? 'Purchase' : 'Payment'}
-                                                        </span>
-                                                    </td>
-                                                    <td className="text-gray-500">{details}</td>
-                                                    <td
-                                                        className={`text-right font-semibold ${credit || !isPurchase ? 'text-red-600' : 'text-gray-600'
-                                                            }`}
-                                                    >
-                                                        {amountText}
-                                                    </td>
-                                                    <td className="text-right font-semibold">
-                                                        {formatINR(row.running)}
-                                                    </td>
-                                                </tr>
-                                            );
-                                        })}
-                                    </tbody>
-                                </table>
+                                                : `-${formatINR(row.payment.amount)}`,
+                                            running: row.running,
+                                        };
+                                    })}
+                                />
                             )}
                         </div>
                     </>

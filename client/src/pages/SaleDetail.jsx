@@ -92,8 +92,11 @@ export default function SaleDetail() {
                                 </tr>
                             </thead>
                             <tbody>
-                                {sale.items.map((it, i) => (
-                                    <tr key={i} className="border-b border-white/30">
+                                {sale.items.map((it) => (
+                                    <tr
+                                        key={it.id || it._id || `${it.productId || it.name}-${it.qty}-${it.amount}`}
+                                        className="border-b border-white/30"
+                                    >
                                         <td className="py-2 font-medium text-gray-800">{it.name}</td>
                                         <td className="py-2 text-right">{it.qty}</td>
                                         <td className="py-2 text-right">{formatINR(it.amount)}</td>

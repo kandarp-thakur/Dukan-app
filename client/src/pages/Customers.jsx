@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import PartyTable from '../components/PartyTable';
 import { customersApi } from '../api/endpoints';
 import { useAuth } from '../context/AuthContext';
 import { formatINR } from '../utils/money';
@@ -141,48 +142,15 @@ export default function Customers() {
                         <p className="text-sm text-gray-500">Add your first customer above.</p>
                     </div>
                 ) : (
-                    <table className="glass-table">
-                        <thead>
-                            <tr>
-                                <th>Name</th>
-                                <th>Phone</th>
-                                <th>Balance (to receive)</th>
-                                <th>Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {customers.map((c) => (
-                                <tr key={c.id}>
-                                    <td className="font-medium">{c.name}</td>
-                                    <td className="text-gray-500">{c.phone || '—'}</td>
-                                    <td
-                                        className={`font-semibold ${c.balance > 0 ? 'text-red-600' : 'text-green-600'
-                                            }`}
-                                    >
-                                        {formatINR(c.balance)}
-                                    </td>
-                                    <td>
-                                        <div className="flex gap-2">
-                                            <Link
-                                                to={`/customers/${c.id}`}
-                                                className="btn-ghost px-3 py-1.5 text-xs"
-                                            >
-                                                Khata
-                                            </Link>
-                                            {isOwner && (
-                                                <button
-                                                    onClick={() => handleDelete(c.id)}
-                                                    className="btn-danger px-3 py-1.5 text-xs"
-                                                >
-                                                    Delete
-                                                </button>
-                                            )}
-                                        </div>
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
+                    <PartyTable
+                        items={customers}
+                        balanceHeader="Balance (to receive)"
+                        detailPathPrefix="/customers"
+                        detailLabel="Khata"
+                        isOwner={isOwner}
+                        onDelete={handleDelete}
+                        getBalanceClass={(c) => (c.balance > 0 ? 'text-red-600' : 'text-green-600')}
+                    />
                 )}
             </div>
         </div>

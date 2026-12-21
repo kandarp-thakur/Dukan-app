@@ -4,7 +4,7 @@
 
 @layer base {
   body {
-    @apply min-h-screen text-gray-800 antialiased;
+    @apply min-h-screen text-gray-800 antialiased selection:bg-accent/20 selection:text-primary;
     background-color: #FFEDD5;
     background-image:
       radial-gradient(ellipse 60% 50% at 15% 10%, rgba(249, 115, 22, 0.20), transparent 70%),
@@ -30,11 +30,11 @@
   }
 
   .glass-input {
-    @apply w-full rounded-xl border border-white/70 bg-white/70 px-4 py-2.5 text-gray-800 placeholder-gray-400 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30;
+    @apply w-full rounded-xl border border-white/70 bg-white/70 px-4 py-2.5 text-gray-800 placeholder-gray-400 transition-colors focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30 disabled:cursor-not-allowed disabled:opacity-60;
   }
 
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-br from-primary to-accent px-4 py-2.5 font-semibold text-white shadow-btn-glow transition;
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-br from-primary to-accent px-4 py-2.5 font-semibold text-white shadow-btn-glow transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60;
   }
 
   .btn-primary:hover {
@@ -42,7 +42,7 @@
   }
 
   .btn-ghost {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-white/60 px-4 py-2.5 font-semibold text-primary transition;
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-white/60 px-4 py-2.5 font-semibold text-primary transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60;
   }
 
   .btn-ghost:hover {
@@ -50,7 +50,7 @@
   }
 
   .btn-danger {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-red-500/90 px-4 py-2.5 font-semibold text-white transition;
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-red-500/90 px-4 py-2.5 font-semibold text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400/60 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60;
   }
 
   .btn-danger:hover {
@@ -99,15 +99,15 @@
   }
 
   .glass-table {
-    @apply w-full text-sm;
+    @apply w-full text-sm tabular-nums;
   }
 
   .glass-table thead th {
-    @apply bg-white/40 pb-3 text-left text-xs uppercase tracking-wide text-gray-500;
+    @apply bg-white/40 px-3 py-3 text-left text-xs uppercase tracking-wide text-gray-500;
   }
 
   .glass-table tbody tr {
-    @apply border-t border-white/50;
+    @apply border-t border-white/50 transition-colors;
   }
 
   .glass-table tbody tr:hover {
@@ -115,6 +115,6 @@
   }
 
   .glass-table tbody td {
-    @apply py-3;
+    @apply px-3 py-3;
   }
 }

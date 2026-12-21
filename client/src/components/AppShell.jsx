@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -14,6 +15,8 @@ import {
   Settings,
   Crown,
   LogOut,
+  Menu,
+  X,
 } from 'lucide-react';
 
 const NAV_ITEMS = [
@@ -33,6 +36,7 @@ const NAV_ITEMS = [
 export default function AppShell() {
   const { user, business, logout } = useAuth();
   const navigate = useNavigate();
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const handleLogout = async () => {
     await logout();
@@ -42,8 +46,21 @@ export default function AppShell() {
   const items = NAV_ITEMS.filter((item) => !item.ownerOnly || user?.role === 'owner');
   const initials = (user?.name || 'U').trim().slice(0, 1).toUpperCase();
 
+  const navLinkClass = ({ isActive }) =>
+    `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${
+      isActive
+        ? 'bg-gradient-to-r from-primary to-accent text-white shadow-btn-glow'
+        : 'text-gray-700 hover:bg-white/70'
+    }`;
+
   return (
     <div className="flex min-h-screen">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-primary focus:shadow-glass"
+      >
+        Skip to main content
+      </a>
       <aside className="glass m-4 mr-0 hidden w-60 shrink-0 flex-col p-4 md:flex">
         <div className="mb-6 px-2">
           <div className="flex items-center gap-2.5">
@@ -58,18 +75,12 @@ export default function AppShell() {
             </div>
           </div>
         </div>
-        <nav className="flex-1 space-y-1">
+        <nav aria-label="Primary" className="flex-1 space-y-1">
           {items.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
-              className={({ isActive }) =>
-                `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
-                  isActive
-                    ? 'bg-gradient-to-r from-primary to-accent text-white shadow-btn-glow'
-                    : 'text-gray-700 hover:bg-white/70'
-                }`
-              }
+              className={navLinkClass}
             >
               <item.icon size={20} className="shrink-0" />
               {item.label}
@@ -96,6 +107,15 @@ export default function AppShell() {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="glass m-4 mb-0 flex items-center justify-between px-4 py-3 md:hidden">
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen((prev) => !prev)}
+              aria-expanded={mobileNavOpen}
+              aria-label={mobileNavOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              className="rounded-lg p-1.5 text-primary transition hover:bg-white/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+            >
+              {mobileNavOpen ? <X size={20} /> : <Menu size={20} />}
+            </button>
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-accent text-white">
               <Store size={18} />
             </span>
@@ -105,7 +125,22 @@ export default function AppShell() {
             Logout
           </button>
         </header>
-        <main className="m-4 flex-1 p-2">
+        {mobileNavOpen && (
+          <nav aria-label="Mobile" className="glass mx-4 mt-3 space-y-1 p-3 md:hidden">
+            {items.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                onClick={() => setMobileNavOpen(false)}
+                className={navLinkClass}
+              >
+                <item.icon size={18} className="shrink-0" />
+                {item.label}
+              </NavLink>
+            ))}
+          </nav>
+        )}
+        <main id="main-content" className="m-4 flex-1 p-2">
           <Outlet />
         </main>
       </div>

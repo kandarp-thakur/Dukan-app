@@ -102,7 +102,10 @@ export default function InvoiceDocument({ invoice, business, variant = 'screen' 
                 </thead>
                 <tbody>
                     {invoice.items.map((it, i) => (
-                        <tr key={i} className="border-b border-gray-100">
+                        <tr
+                            key={it.id || it._id || `${it.productId || it.name}-${it.qty}-${it.rate}`}
+                            className="border-b border-gray-100"
+                        >
                             <td className="py-2 text-gray-400">{i + 1}</td>
                             <td className="py-2 font-medium text-gray-800">{it.name}</td>
                             {invoice.isGst && (
@@ -137,10 +140,10 @@ export default function InvoiceDocument({ invoice, business, variant = 'screen' 
                             </tr>
                         </thead>
                         <tbody>
-                            {breakup.map((g, i) => {
+                            {breakup.map((g) => {
                                 const half = Math.ceil(g.tax / 2);
                                 return (
-                                    <tr key={i} className="border-b border-gray-100">
+                                    <tr key={`${g.hsn || 'none'}-${g.gstRate}`} className="border-b border-gray-100">
                                         <td className="py-2">{g.hsn || '—'}</td>
                                         <td className="py-2 text-right">
                                             {formatINR(g.taxableValue)}

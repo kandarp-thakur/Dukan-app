@@ -97,8 +97,10 @@ exports.logout = async (req, res) => {
 };
 
 exports.me = async (req, res) => {
-  const user = await User.findById(req.user.id);
-  const business = await Business.findById(req.user.businessId);
+  const [user, business] = await Promise.all([
+    User.findById(req.user.id),
+    Business.findById(req.user.businessId),
+  ]);
   if (!user || !business) {
     return res.status(404).json({ success: false, message: 'Account not found' });
   }

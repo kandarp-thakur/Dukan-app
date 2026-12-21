@@ -80,13 +80,15 @@ exports.getKhata = async (req, res) => {
     if (!customer) {
         return res.status(404).json({ success: false, message: 'Customer not found' });
     }
-    const entries = await KhataEntry.find({
-        businessId: req.businessId,
-        customerId: req.params.id,
-    }).sort({ date: 1, createdAt: 1 });
     // Compute the balance live from the entries so the statement is always accurate,
     // even if entries were written by another flow (e.g. credit sale creation).
-    const balance = await recomputeBalance(req.businessId, customer._id);
+    const [entries, balance] = await Promise.all([
+        KhataEntry.find({
+            businessId: req.businessId,
+            customerId: req.params.id,
+        }).sort({ date: 1, createdAt: 1 }),
+        recomputeBalance(req.businessId, customer._id),
+    ]);
     return res.json({
         success: true,
         message: 'OK',

@@ -98,7 +98,7 @@ export default function SendInvoiceDialog({
                 data.shareUrl,
             ].join('\n');
             // Only ever called with a link in hand, never link-less.
-            window.open(whatsappUrl(phone, text), 'noopener');
+            window.open(whatsappUrl(phone, text), '_blank', 'noopener,noreferrer');
             setNotice('WhatsApp opened');
         } finally {
             setBusy('');

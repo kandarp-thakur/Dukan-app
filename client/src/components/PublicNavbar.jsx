@@ -27,7 +27,7 @@ export default function PublicNavbar({ transparent = true }) {
                     <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-accent text-white shadow-btn-glow">
                         <Receipt size={20} />
                     </span>
-                    <span className="text-lg font-bold text-primary">Acc App</span>
+                    <span className="text-lg font-bold text-primary">Birrau</span>
                 </Link>
                 <div className="flex items-center gap-2">
                     <Link to="/login" className="btn-ghost">

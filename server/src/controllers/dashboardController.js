@@ -11,44 +11,46 @@ const PAID_METHODS = ['cash', 'upi', 'card'];
 // Aggregates sales and expenses inside [start, end).
 const aggregateSalesExpenses = async (businessId, start, end) => {
     const businessObjectId = new mongoose.Types.ObjectId(businessId);
-    const [salesAgg] = await Sale.aggregate([
-        {
-            $match: {
-                businessId: businessObjectId,
-                status: 'completed',
-                date: { $gte: start, $lt: end },
+    const [[salesAgg], [expensesAgg]] = await Promise.all([
+        Sale.aggregate([
+            {
+                $match: {
+                    businessId: businessObjectId,
+                    status: 'completed',
+                    date: { $gte: start, $lt: end },
+                },
             },
-        },
-        {
-            $group: {
-                _id: null,
-                salesTotal: { $sum: '$total' },
-                cashIn: {
-                    $sum: {
-                        $cond: [{ $in: ['$paymentMethod', PAID_METHODS] }, '$total', 0],
+            {
+                $group: {
+                    _id: null,
+                    salesTotal: { $sum: '$total' },
+                    cashIn: {
+                        $sum: {
+                            $cond: [{ $in: ['$paymentMethod', PAID_METHODS] }, '$total', 0],
+                        },
                     },
                 },
             },
-        },
-    ]);
-    const [expensesAgg] = await Expense.aggregate([
-        {
-            $match: {
-                businessId: businessObjectId,
-                date: { $gte: start, $lt: end },
+        ]),
+        Expense.aggregate([
+            {
+                $match: {
+                    businessId: businessObjectId,
+                    date: { $gte: start, $lt: end },
+                },
             },
-        },
-        {
-            $group: {
-                _id: null,
-                expensesTotal: { $sum: '$amount' },
-                cashOut: {
-                    $sum: {
-                        $cond: [{ $in: ['$paymentMethod', PAID_METHODS] }, '$amount', 0],
+            {
+                $group: {
+                    _id: null,
+                    expensesTotal: { $sum: '$amount' },
+                    cashOut: {
+                        $sum: {
+                            $cond: [{ $in: ['$paymentMethod', PAID_METHODS] }, '$amount', 0],
+                        },
                     },
                 },
             },
-        },
+        ]),
     ]);
     return {
         salesTotal: salesAgg ? salesAgg.salesTotal : 0,
@@ -61,21 +63,23 @@ const aggregateSalesExpenses = async (businessId, start, end) => {
 // Lifetime cash position: paid sales − paid expenses − paid purchases − supplier payments.
 const computeCashBalance = async (businessId) => {
     const businessObjectId = new mongoose.Types.ObjectId(businessId);
-    const [salesAgg] = await Sale.aggregate([
-        { $match: { businessId: businessObjectId, status: 'completed', paymentMethod: { $in: PAID_METHODS } } },
-        { $group: { _id: null, total: { $sum: '$total' } } },
-    ]);
-    const [expensesAgg] = await Expense.aggregate([
-        { $match: { businessId: businessObjectId, paymentMethod: { $in: PAID_METHODS } } },
-        { $group: { _id: null, total: { $sum: '$amount' } } },
-    ]);
-    const [purchasesAgg] = await Purchase.aggregate([
-        { $match: { businessId: businessObjectId, paymentMethod: { $in: PAID_METHODS } } },
-        { $group: { _id: null, total: { $sum: '$total' } } },
-    ]);
-    const [supplierPaymentsAgg] = await SupplierPayment.aggregate([
-        { $match: { businessId: businessObjectId } },
-        { $group: { _id: null, total: { $sum: '$amount' } } },
+    const [[salesAgg], [expensesAgg], [purchasesAgg], [supplierPaymentsAgg]] = await Promise.all([
+        Sale.aggregate([
+            { $match: { businessId: businessObjectId, status: 'completed', paymentMethod: { $in: PAID_METHODS } } },
+            { $group: { _id: null, total: { $sum: '$total' } } },
+        ]),
+        Expense.aggregate([
+            { $match: { businessId: businessObjectId, paymentMethod: { $in: PAID_METHODS } } },
+            { $group: { _id: null, total: { $sum: '$amount' } } },
+        ]),
+        Purchase.aggregate([
+            { $match: { businessId: businessObjectId, paymentMethod: { $in: PAID_METHODS } } },
+            { $group: { _id: null, total: { $sum: '$total' } } },
+        ]),
+        SupplierPayment.aggregate([
+            { $match: { businessId: businessObjectId } },
+            { $group: { _id: null, total: { $sum: '$amount' } } },
+        ]),
     ]);
     return (
         (salesAgg ? salesAgg.total : 0) -
@@ -86,13 +90,16 @@ const computeCashBalance = async (businessId) => {
 };
 
 const outstandingTotals = async (businessId) => {
-    const [receivableAgg] = await Customer.aggregate([
-        { $match: { businessId: new mongoose.Types.ObjectId(businessId), balance: { $gt: 0 } } },
-        { $group: { _id: null, total: { $sum: '$balance' } } },
-    ]);
-    const [payableAgg] = await Supplier.aggregate([
-        { $match: { businessId: new mongoose.Types.ObjectId(businessId), balance: { $gt: 0 } } },
-        { $group: { _id: null, total: { $sum: '$balance' } } },
+    const businessObjectId = new mongoose.Types.ObjectId(businessId);
+    const [[receivableAgg], [payableAgg]] = await Promise.all([
+        Customer.aggregate([
+            { $match: { businessId: businessObjectId, balance: { $gt: 0 } } },
+            { $group: { _id: null, total: { $sum: '$balance' } } },
+        ]),
+        Supplier.aggregate([
+            { $match: { businessId: businessObjectId, balance: { $gt: 0 } } },
+            { $group: { _id: null, total: { $sum: '$balance' } } },
+        ]),
     ]);
     return {
         receivable: receivableAgg ? receivableAgg.total : 0,
@@ -113,9 +120,11 @@ exports.getSummary = async (req, res) => {
         end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
     }
 
-    const { salesTotal, expensesTotal } = await aggregateSalesExpenses(req.businessId, start, end);
-    const cashBalance = await computeCashBalance(req.businessId);
-    const { receivable, payable } = await outstandingTotals(req.businessId);
+    const [{ salesTotal, expensesTotal }, cashBalance, { receivable, payable }] = await Promise.all([
+        aggregateSalesExpenses(req.businessId, start, end),
+        computeCashBalance(req.businessId),
+        outstandingTotals(req.businessId),
+    ]);
 
     // v1 simplification per spec: profit = sales − expenses (COGS deferred).
     const summary = {
@@ -167,18 +176,20 @@ exports.getMonthlyReport = async (req, res) => {
 };
 
 exports.getOutstandingReport = async (req, res) => {
-    const receivables = await Customer.find({
-        businessId: req.businessId,
-        balance: { $gt: 0 },
-    })
-        .sort({ balance: -1 })
-        .select('name phone balance');
-    const payables = await Supplier.find({
-        businessId: req.businessId,
-        balance: { $gt: 0 },
-    })
-        .sort({ balance: -1 })
-        .select('name phone balance');
+    const [receivables, payables] = await Promise.all([
+        Customer.find({
+            businessId: req.businessId,
+            balance: { $gt: 0 },
+        })
+            .sort({ balance: -1 })
+            .select('name phone balance'),
+        Supplier.find({
+            businessId: req.businessId,
+            balance: { $gt: 0 },
+        })
+            .sort({ balance: -1 })
+            .select('name phone balance'),
+    ]);
     const report = {
         receivableTotal: receivables.reduce((sum, c) => sum + c.balance, 0),
         payableTotal: payables.reduce((sum, s) => sum + s.balance, 0),

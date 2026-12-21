@@ -7,7 +7,7 @@ export default function PublicFooter() {
         <footer className="mt-20 border-t border-white/60 bg-white/40">
             <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                    <p className="text-lg font-bold text-primary">Acc App</p>
+                    <p className="text-lg font-bold text-primary">Birrau</p>
                     <p className="text-sm text-gray-600">Simple accounting for Indian small businesses.</p>
                 </div>
                 <nav className="flex flex-wrap gap-4 text-sm">
@@ -23,7 +23,7 @@ export default function PublicFooter() {
                 </nav>
             </div>
             <p className="px-4 pb-8 text-center text-xs text-gray-500">
-                © {year} Acc App. All rights reserved.
+                © {year} Birrau. All rights reserved.
             </p>
         </footer>
     );

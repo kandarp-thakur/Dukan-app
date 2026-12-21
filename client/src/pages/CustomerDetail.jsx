@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { customersApi } from '../api/endpoints';
 import { formatINR, rupeesToPaise } from '../utils/money';
+import LedgerTable from '../components/LedgerTable';
 import { formatDate } from '../utils/format';
 import { Users, BookOpen } from 'lucide-react';
 
@@ -142,45 +143,23 @@ export default function CustomerDetail() {
                                     <p className="text-sm text-gray-500">Credit sales and payments will appear here.</p>
                                 </div>
                             ) : (
-                                <table className="glass-table">
-                                    <thead>
-                                        <tr>
-                                            <th>Date</th>
-                                            <th>Type</th>
-                                            <th>Note</th>
-                                            <th className="text-right">Amount</th>
-                                            <th className="text-right">Balance</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {rows.map((entry) => (
-                                            <tr key={entry.id}>
-                                                <td className="text-gray-500">
-                                                    {formatDate(entry.date)}
-                                                </td>
-                                                <td>
-                                                    <span
-                                                        className={`badge ${entry.type === 'credit' ? 'badge-danger' : 'badge-success'}`}
-                                                    >
-                                                        {entry.type === 'credit' ? 'Credit (udhaar)' : 'Payment'}
-                                                    </span>
-                                                </td>
-                                                <td className="text-gray-500">{entry.note || '—'}</td>
-                                                <td
-                                                    className={`text-right font-semibold ${entry.type === 'credit' ? 'text-red-600' : 'text-green-600'
-                                                        }`}
-                                                >
-                                                    {entry.type === 'credit'
-                                                        ? `+${formatINR(entry.amount)}`
-                                                        : `-${formatINR(entry.amount)}`}
-                                                </td>
-                                                <td className="text-right font-semibold">
-                                                    {formatINR(entry.running)}
-                                                </td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
+                                <LedgerTable
+                                    detailsHeader="Note"
+                                    balanceHeader="Balance"
+                                    rows={rows.map((entry) => ({
+                                        key: entry.id,
+                                        date: entry.date,
+                                        badgeClass: entry.type === 'credit' ? 'badge-danger' : 'badge-success',
+                                        badgeLabel: entry.type === 'credit' ? 'Credit (udhaar)' : 'Payment',
+                                        details: entry.note || '—',
+                                        amountClass: entry.type === 'credit' ? 'text-red-600' : 'text-green-600',
+                                        amountText:
+                                            entry.type === 'credit'
+                                                ? `+${formatINR(entry.amount)}`
+                                                : `-${formatINR(entry.amount)}`,
+                                        running: entry.running,
+                                    }))}
+                                />
                             )}
                         </div>
                     </>

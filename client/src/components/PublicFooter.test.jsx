@@ -23,7 +23,7 @@ describe('PublicFooter', () => {
                 <PublicFooter />
             </MemoryRouter>
         );
-        expect(screen.getByText('Acc App')).toBeInTheDocument();
+        expect(screen.getByText('Birrau')).toBeInTheDocument();
         expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/');
         expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
         expect(screen.getByRole('link', { name: 'Get started' })).toHaveAttribute('href', '/register');

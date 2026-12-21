@@ -45,11 +45,13 @@ exports.listInvoices = async (req, res) => {
 };
 
 exports.getInvoice = async (req, res) => {
-    const sale = await Sale.findOne({ _id: req.params.id, businessId: req.businessId });
+    const [sale, business] = await Promise.all([
+        Sale.findOne({ _id: req.params.id, businessId: req.businessId }),
+        Business.findById(req.businessId),
+    ]);
     if (!sale) {
         return res.status(404).json({ success: false, message: 'Invoice not found' });
     }
-    const business = await Business.findById(req.businessId);
     const snapshot = business
         ? { name: business.name, address: business.address, gstin: business.gstin }
         : null;
@@ -65,15 +67,17 @@ const PUBLIC_INVOICE_FIELDS =
     'buyerName buyerAddress buyerGstin placeOfSupply total status';
 
 exports.sendInvoiceEmail = async (req, res) => {
-    const sale = await Sale.findOne({ _id: req.params.id, businessId: req.businessId });
-    if (!sale) {
-        return res.status(404).json({ success: false, message: 'Invoice not found' });
-    }
     if (!req.file) {
         return res.status(400).json({ success: false, message: 'A PDF attachment is required' });
     }
+    const [sale, business] = await Promise.all([
+        Sale.findOne({ _id: req.params.id, businessId: req.businessId }),
+        Business.findById(req.businessId),
+    ]);
+    if (!sale) {
+        return res.status(404).json({ success: false, message: 'Invoice not found' });
+    }
 
-    const business = await Business.findById(req.businessId);
     const businessName = (business && business.name) || 'our store';
     const link = sale.shareToken ? shareUrlFor(sale.shareToken) : '';
 

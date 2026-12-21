@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import PartyTable from '../components/PartyTable';
 import { suppliersApi } from '../api/endpoints';
 import { useAuth } from '../context/AuthContext';
 import { formatINR } from '../utils/money';
@@ -114,45 +115,15 @@ export default function Suppliers() {
                         <p className="text-sm text-gray-500">Add your first supplier above.</p>
                     </div>
                 ) : (
-                    <table className="glass-table">
-                        <thead>
-                            <tr>
-                                <th>Name</th>
-                                <th>Phone</th>
-                                <th>Payable</th>
-                                <th>Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {suppliers.map((s) => (
-                                <tr key={s.id}>
-                                    <td className="font-medium">{s.name}</td>
-                                    <td className="text-gray-500">{s.phone || '—'}</td>
-                                    <td className="font-semibold text-red-600">
-                                        {formatINR(s.balance)}
-                                    </td>
-                                    <td>
-                                        <div className="flex gap-2">
-                                            <Link
-                                                to={`/suppliers/${s.id}`}
-                                                className="btn-ghost px-3 py-1.5 text-xs"
-                                            >
-                                                Statement
-                                            </Link>
-                                            {isOwner && (
-                                                <button
-                                                    onClick={() => handleDelete(s.id)}
-                                                    className="btn-danger px-3 py-1.5 text-xs"
-                                                >
-                                                    Delete
-                                                </button>
-                                            )}
-                                        </div>
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
+                    <PartyTable
+                        items={suppliers}
+                        balanceHeader="Payable"
+                        detailPathPrefix="/suppliers"
+                        detailLabel="Statement"
+                        isOwner={isOwner}
+                        onDelete={handleDelete}
+                        getBalanceClass={() => 'text-red-600'}
+                    />
                 )}
             </div>
         </div>

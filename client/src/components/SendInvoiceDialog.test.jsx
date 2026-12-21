@@ -123,10 +123,11 @@ describe('SendInvoiceDialog', () => {
 
         await waitFor(() => expect(invoicesApi.share).toHaveBeenCalledWith('i1'));
         await waitFor(() => expect(window.open).toHaveBeenCalledTimes(1));
-        const [url, target] = window.open.mock.calls[0];
+        const [url, target, features] = window.open.mock.calls[0];
         expect(url.startsWith('https://wa.me/919876543210?text=')).toBe(true);
         expect(decodeURIComponent(url)).toContain('https://x.test/i/tok');
-        expect(target).toBe('noopener');
+        expect(target).toBe('_blank');
+        expect(features).toContain('noopener');
     });
 
     it('does not open WhatsApp when the share call fails', async () => {
