@@ -8,10 +8,11 @@
     "start": "node src/server.js",
     "seed": "node src/scripts/seedDemo.js",
     "db:check": "node src/scripts/checkDb.js",
-    "test": "jest --runInBand"
+    "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --runInBand --forceExit"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
+    "better-auth": "^1.7.31",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",

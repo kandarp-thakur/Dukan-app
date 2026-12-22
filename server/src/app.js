@@ -4,6 +4,7 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const cookieParser = require('cookie-parser');
+const { getAuth, getNodeHandlers } = require('./config/betterAuth');
 const routes = require('./routes');
 const { notFound, errorHandler } = require('./middleware/errors');
 
@@ -73,6 +74,17 @@ const app = express();
 
 app.use(helmet());
 app.use(cors(corsOptions));
+
+// Better Auth handles /api/auth/* directly and must be mounted before express.json().
+app.all('/api/auth/*', async (req, res, next) => {
+  try {
+    const [auth, { toNodeHandler }] = await Promise.all([getAuth(), getNodeHandlers()]);
+    return toNodeHandler(auth)(req, res);
+  } catch (err) {
+    return next(err);
+  }
+});
+
 app.use(express.json({ limit: '1mb' }));
 app.use(cookieParser());
 

@@ -56,11 +56,17 @@ describe('PATCH /api/v1/business', () => {
 
   it('staff gets 403', async () => {
     const data = await registerBusiness('C');
-    const staff = await createStaffFor(data, 'C');
-    const { generateAccessToken } = require('../src/utils/tokens');
+    const staffEmail = `staff-c-${Date.now()}@test.com`;
+    await request(app)
+      .post('/api/v1/users')
+      .set('Authorization', `Bearer ${data.accessToken}`)
+      .send({ name: 'Staff C', email: staffEmail, password: 'secret123', role: 'staff' });
+    const login = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email: staffEmail, password: 'secret123' });
     const res = await request(app)
       .patch('/api/v1/business')
-      .set('Authorization', `Bearer ${generateAccessToken(staff)}`)
+      .set('Authorization', `Bearer ${login.body.data.accessToken}`)
       .send({ name: 'Hacked' });
     expect(res.status).toBe(403);
   });

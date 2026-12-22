@@ -185,13 +185,15 @@ describe('Reports API', () => {
 
     it('denies reports to staff role', async () => {
         const data = await registerBusiness('J');
-        await User.create({
-            name: 'Staff Person',
-            email: `staffj@test.com`,
-            password: 'secret123',
-            role: 'staff',
-            businessId: data.user.businessId,
-        });
+        await request(app)
+            .post('/api/v1/users')
+            .set('Authorization', `Bearer ${data.accessToken}`)
+            .send({
+                name: 'Staff Person',
+                email: 'staffj@test.com',
+                password: 'secret123',
+                role: 'staff',
+            });
         const login = await request(app).post('/api/v1/auth/login').send({
             email: 'staffj@test.com',
             password: 'secret123',

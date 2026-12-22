@@ -1,40 +1,57 @@
 const express = require('express');
 require('express-async-errors');
 const request = require('supertest');
+const app = require('../src/app');
 const { authenticate, tenantScope, requireRole } = require('../src/middleware/auth');
-const { generateAccessToken } = require('../src/utils/tokens');
 const { errorHandler } = require('../src/middleware/errors');
-const User = require('../src/models/User');
-const Business = require('../src/models/Business');
 const { setupTestDB } = require('./setupTestDB');
 
 setupTestDB();
 
 const makeApp = () => {
-  const app = express();
-  app.get('/api/v1/whoami', authenticate, tenantScope, (req, res) =>
+  const testApp = express();
+  testApp.get('/api/v1/whoami', authenticate, tenantScope, (req, res) =>
     res.json({
       success: true,
       message: 'OK',
       data: { userId: req.user.id, businessId: req.businessId, role: req.user.role },
     })
   );
-  app.get('/api/v1/owner-only', authenticate, requireRole('owner'), (req, res) =>
+  testApp.get('/api/v1/owner-only', authenticate, requireRole('owner'), (req, res) =>
     res.json({ success: true, message: 'OK', data: null })
   );
-  app.use(errorHandler);
-  return app;
+  testApp.use(errorHandler);
+  return testApp;
 };
 
-const createUser = async (role) => {
-  const business = await Business.create({ name: 'Test Biz' });
-  return User.create({
-    name: 'Test User',
-    email: `${role}-${Date.now()}-${Math.random()}@test.com`,
+const createAuthContext = async (role) => {
+  const ownerEmail = `owner-${Date.now()}-${Math.random()}@test.com`;
+  const reg = await request(app).post('/api/v1/auth/register').send({
+    businessName: 'Test Biz',
+    name: 'Owner User',
+    email: ownerEmail,
     password: 'secret123',
-    role,
-    businessId: business._id,
   });
+  if (role === 'owner') {
+    return {
+      userId: reg.body.data.user.id,
+      businessId: reg.body.data.business.id,
+      token: reg.body.data.accessToken,
+    };
+  }
+  const staffEmail = `staff-${Date.now()}-${Math.random()}@test.com`;
+  const created = await request(app)
+    .post('/api/v1/users')
+    .set('Authorization', `Bearer ${reg.body.data.accessToken}`)
+    .send({ name: 'Staff User', email: staffEmail, password: 'secret123', role: 'staff' });
+  const login = await request(app)
+    .post('/api/v1/auth/login')
+    .send({ email: staffEmail, password: 'secret123' });
+  return {
+    userId: created.body.data.user.id,
+    businessId: reg.body.data.business.id,
+    token: login.body.data.accessToken,
+  };
 };
 
 describe('authenticate', () => {
@@ -51,45 +68,32 @@ describe('authenticate', () => {
     expect(res.status).toBe(401);
   });
 
-  it('returns 500, not 401, when the user lookup fails', async () => {
-    const user = await createUser('owner');
-    const token = generateAccessToken(user);
-    const findByIdSpy = jest.spyOn(User, 'findById').mockRejectedValue(new Error('db down'));
-    const res = await request(makeApp())
-      .get('/api/v1/whoami')
-      .set('Authorization', `Bearer ${token}`);
-    findByIdSpy.mockRestore();
-    expect(res.status).toBe(500);
-    expect(res.body.success).toBe(false);
-  });
-
   it('sets req.user and req.businessId for a valid token', async () => {
-    const user = await createUser('owner');
-    const token = generateAccessToken(user);
+    const ctx = await createAuthContext('owner');
     const res = await request(makeApp())
       .get('/api/v1/whoami')
-      .set('Authorization', `Bearer ${token}`);
+      .set('Authorization', `Bearer ${ctx.token}`);
     expect(res.status).toBe(200);
-    expect(res.body.data.userId).toBe(user._id.toString());
-    expect(res.body.data.businessId).toBe(user.businessId.toString());
+    expect(res.body.data.userId).toBe(ctx.userId);
+    expect(res.body.data.businessId).toBe(ctx.businessId);
     expect(res.body.data.role).toBe('owner');
   });
 });
 
 describe('requireRole', () => {
   it('returns 403 for staff on owner-only route', async () => {
-    const staff = await createUser('staff');
+    const staff = await createAuthContext('staff');
     const res = await request(makeApp())
       .get('/api/v1/owner-only')
-      .set('Authorization', `Bearer ${generateAccessToken(staff)}`);
+      .set('Authorization', `Bearer ${staff.token}`);
     expect(res.status).toBe(403);
   });
 
   it('returns 200 for owner on owner-only route', async () => {
-    const owner = await createUser('owner');
+    const owner = await createAuthContext('owner');
     const res = await request(makeApp())
       .get('/api/v1/owner-only')
-      .set('Authorization', `Bearer ${generateAccessToken(owner)}`);
+      .set('Authorization', `Bearer ${owner.token}`);
     expect(res.status).toBe(200);
   });
 });

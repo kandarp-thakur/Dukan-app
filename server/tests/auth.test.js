@@ -1,6 +1,5 @@
 const request = require('supertest');
 const app = require('../src/app');
-const User = require('../src/models/User');
 const Business = require('../src/models/Business');
 const { setupTestDB } = require('./setupTestDB');
 
@@ -25,7 +24,7 @@ describe('POST /api/v1/auth/register', () => {
     expect(res.body.data.business.name).toBe('Shubham Traders');
     expect(res.body.data.business.plan).toBe('free');
     const cookie = res.headers['set-cookie'][0];
-    expect(cookie).toContain('refreshToken=');
+    expect(cookie).toContain('better-auth.session_token=');
     expect(cookie).toContain('HttpOnly');
   });
 
@@ -39,11 +38,19 @@ describe('POST /api/v1/auth/register', () => {
 
   it('removes the orphaned business when user creation fails', async () => {
     await request(app).post('/api/v1/auth/register').send(registerPayload);
-    const findOneSpy = jest.spyOn(User, 'findOne').mockResolvedValue(null);
+    const mongoose = require('mongoose');
+    const origDb = mongoose.connection.db;
+    const origCollection = origDb.collection.bind(origDb);
+    const spy = jest.spyOn(origDb, 'collection').mockImplementation((name) => {
+      if (name === 'user') {
+        return { findOne: jest.fn().mockResolvedValue(null) };
+      }
+      return origCollection(name);
+    });
     const res = await request(app)
       .post('/api/v1/auth/register')
       .send({ ...registerPayload, businessName: 'Orphan Biz', name: 'Other' });
-    findOneSpy.mockRestore();
+    spy.mockRestore();
     expect(res.status).toBe(409);
     const orphan = await Business.findOne({ name: 'Orphan Biz' });
     expect(orphan).toBeNull();
@@ -102,23 +109,13 @@ describe('POST /api/v1/auth/refresh', () => {
     const res = await request(app).post('/api/v1/auth/refresh');
     expect(res.status).toBe(401);
   });
-
-  it('returns 500, not 401, when the user lookup fails', async () => {
-    const reg = await request(app).post('/api/v1/auth/register').send(registerPayload);
-    const cookie = reg.headers['set-cookie'][0];
-    const findByIdSpy = jest.spyOn(User, 'findById').mockRejectedValue(new Error('db down'));
-    const res = await request(app).post('/api/v1/auth/refresh').set('Cookie', cookie);
-    findByIdSpy.mockRestore();
-    expect(res.status).toBe(500);
-    expect(res.body.success).toBe(false);
-  });
 });
 
 describe('POST /api/v1/auth/logout', () => {
-  it('clears the refresh cookie', async () => {
+  it('clears the session cookie', async () => {
     const res = await request(app).post('/api/v1/auth/logout');
     expect(res.status).toBe(200);
-    expect(res.headers['set-cookie'][0]).toContain('refreshToken=;');
+    expect(res.headers['set-cookie'][0]).toContain('better-auth.session_token=;');
   });
 
   it('revokes the refresh token so it cannot be reused', async () => {

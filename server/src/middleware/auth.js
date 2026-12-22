@@ -1,26 +1,21 @@
-const jwt = require('jsonwebtoken');
-const User = require('../models/User');
+const { getAuth, getNodeHandlers } = require('../config/betterAuth');
 
 exports.authenticate = async (req, res, next) => {
-  const header = req.headers.authorization;
-  if (!header || !header.startsWith('Bearer ')) {
+  const [auth, { fromNodeHeaders }] = await Promise.all([getAuth(), getNodeHandlers()]);
+  const session = await auth.api.getSession({
+    headers: fromNodeHeaders(req.headers),
+  });
+  if (!session || !session.user) {
     return res.status(401).json({ success: false, message: 'Authentication required' });
   }
-  let payload;
-  try {
-    payload = jwt.verify(header.slice(7), process.env.JWT_ACCESS_SECRET);
-  } catch {
-    return res.status(401).json({ success: false, message: 'Invalid or expired token' });
-  }
-  const user = await User.findById(payload.id);
-  if (!user) {
-    return res.status(401).json({ success: false, message: 'User no longer exists' });
-  }
   req.user = {
-    id: user._id.toString(),
-    role: user.role,
-    businessId: user.businessId.toString(),
+    id: session.user.id,
+    name: session.user.name,
+    email: session.user.email,
+    role: session.user.role || 'staff',
+    businessId: session.user.businessId || '',
   };
+  req.authSession = session.session;
   next();
 };
 
