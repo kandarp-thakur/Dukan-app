@@ -1,5 +1,7 @@
 require('express-async-errors');
 
+const fs = require('fs');
+const path = require('path');
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -93,6 +95,16 @@ app.get('/api/v1/health', (req, res) => {
 });
 
 app.use('/api/v1', routes);
+
+// Serve the built React frontend from the same Express server when client/dist exists.
+const clientDistPath = path.resolve(__dirname, '../../client/dist');
+const clientIndexPath = path.join(clientDistPath, 'index.html');
+if (fs.existsSync(clientIndexPath)) {
+  app.use(express.static(clientDistPath));
+  app.get(/^\/(?!api(?:\/|$)).*/, (req, res) => {
+    res.sendFile(clientIndexPath);
+  });
+}
 
 app.use(notFound);
 app.use(errorHandler);
