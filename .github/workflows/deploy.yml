@@ -11,18 +11,30 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
       - name: Check SSH secrets
         id: check
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          USE_CLOUDFLARED: ${{ secrets.USE_CLOUDFLARED }}
         run: |
-          if [ -z "${{ secrets.SSH_HOST }}" ] || [ -z "${{ secrets.SSH_KEY }}" ]; then
+          if [ -z "$SSH_HOST" ] || [ -z "$SSH_KEY" ]; then
             echo "SSH_HOST or SSH_KEY secret is not configured yet. Skipping deploy."
             echo "enabled=false" >> "$GITHUB_OUTPUT"
           else
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           fi
+          if [ "$USE_CLOUDFLARED" = "true" ]; then
+            echo "cloudflared=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "cloudflared=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Install cloudflared (when using Cloudflare Tunnel SSH)
-        if: steps.check.outputs.enabled == 'true' && secrets.USE_CLOUDFLARED == 'true'
+        if: steps.check.outputs.enabled == 'true' && steps.check.outputs.cloudflared == 'true'
         run: |
           curl -fsSL https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -o /usr/local/bin/cloudflared
           chmod +x /usr/local/bin/cloudflared

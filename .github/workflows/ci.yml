@@ -17,7 +17,7 @@ on:
 
 jobs:
   server:
-    name: Server (node 20)
+    name: Server (node 22)
     runs-on: ubuntu-latest
 
     defaults:
@@ -29,7 +29,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: npm
           cache-dependency-path: server/package-lock.json
 
@@ -47,7 +47,7 @@ jobs:
       - name: Run tests
         run: npm test
         env:
-          MONGOMS_DOWNLOAD_DIR: ~/.cache/mongodb-binaries
+          MONGOMS_DOWNLOAD_DIR: /home/runner/.cache/mongodb-binaries
 
       # The secrets here are throwaway values for tests only. Real secrets live
       # in the Render dashboard and must never appear in this file.
