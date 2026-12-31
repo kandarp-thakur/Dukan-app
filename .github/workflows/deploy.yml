@@ -1,0 +1,49 @@
+name: Deploy to Home Server
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    name: SSH Deploy to Production Server
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check SSH secrets
+        id: check
+        run: |
+          if [ -z "${{ secrets.SSH_HOST }}" ] || [ -z "${{ secrets.SSH_KEY }}" ]; then
+            echo "SSH_HOST or SSH_KEY secret is not configured yet. Skipping deploy."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install cloudflared (when using Cloudflare Tunnel SSH)
+        if: steps.check.outputs.enabled == 'true' && secrets.USE_CLOUDFLARED == 'true'
+        run: |
+          curl -fsSL https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -o /usr/local/bin/cloudflared
+          chmod +x /usr/local/bin/cloudflared
+
+      - name: Deploy over SSH
+        if: steps.check.outputs.enabled == 'true'
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER || 'birrau' }}
+          SSH_PORT: ${{ secrets.SSH_PORT || '22' }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH || '~/dukan-app' }}
+          USE_CLOUDFLARED: ${{ secrets.USE_CLOUDFLARED }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+
+          SSH_ARGS=(-i ~/.ssh/deploy_key -o StrictHostKeyChecking=no -p "$SSH_PORT")
+          if [ "$USE_CLOUDFLARED" = "true" ]; then
+            SSH_ARGS+=(-o "ProxyCommand=cloudflared access ssh --hostname %h")
+          fi
+
+          ssh "${SSH_ARGS[@]}" "$SSH_USER@$SSH_HOST" "APP_DIR='$DEPLOY_PATH' bash -s" < scripts/deploy-server.sh
