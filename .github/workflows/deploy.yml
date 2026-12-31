@@ -46,7 +46,7 @@ jobs:
           SSH_USER: ${{ secrets.SSH_USER || 'birrau' }}
           SSH_PORT: ${{ secrets.SSH_PORT || '22' }}
           SSH_KEY: ${{ secrets.SSH_KEY }}
-          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH || '~/dukan-app' }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH || '~/Dukan-app' }}
           USE_CLOUDFLARED: ${{ secrets.USE_CLOUDFLARED }}
         run: |
           mkdir -p ~/.ssh

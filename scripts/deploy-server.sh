@@ -1,15 +1,29 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-APP_DIR="${APP_DIR:-$HOME/dukan-app}"
+if [ -n "${APP_DIR:-}" ]; then
+  TARGET_DIR="$APP_DIR"
+elif [ -d "$HOME/Dukan-app" ]; then
+  TARGET_DIR="$HOME/Dukan-app"
+else
+  TARGET_DIR="$HOME/dukan-app"
+fi
+
 BRANCH="${BRANCH:-master}"
 PM2_APP_NAME="${PM2_APP_NAME:-dukan-app}"
 
-echo "==> Deploying $BRANCH in $APP_DIR"
-cd "$APP_DIR"
+echo "==> Deploying $BRANCH in $TARGET_DIR"
+cd "$TARGET_DIR"
 
 git fetch origin "$BRANCH"
 git reset --hard "origin/$BRANCH"
+
+if [ -f "docker-compose.yml" ] && command -v docker >/dev/null 2>&1; then
+  echo "==> Rebuilding and restarting Docker services (api, web)"
+  docker compose up -d --build api web
+  echo "==> Docker deploy complete!"
+  exit 0
+fi
 
 echo "==> Installing server & client dependencies"
 npm install --prefix server
