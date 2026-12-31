@@ -30,6 +30,9 @@ export default function PublicNavbar({ transparent = true }) {
                     <span className="text-lg font-bold text-primary">Birrau</span>
                 </Link>
                 <div className="flex items-center gap-2">
+                    <Link to="/pitches" className="btn-ghost">
+                        Pitch Deck
+                    </Link>
                     <Link to="/login" className="btn-ghost">
                         Sign in
                     </Link>

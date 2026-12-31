@@ -3,10 +3,19 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { LogIn, Eye, EyeOff } from 'lucide-react';
 
+const DEMO_CREDENTIALS = {
+  email: 'demo@dukan.app',
+  password: 'Demo@12345',
+};
+
 export default function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
-  const [form, setForm] = useState({ email: '', password: '' });
+  const [form, setForm] = useState(() =>
+    import.meta.env.DEV && import.meta.env.MODE !== 'test'
+      ? DEMO_CREDENTIALS
+      : { email: '', password: '' }
+  );
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -140,6 +149,13 @@ export default function Login() {
           </div>
           <button type="submit" disabled={submitting} className="btn-primary w-full disabled:opacity-60">
             {submitting ? 'Signing in…' : 'Sign in'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setForm(DEMO_CREDENTIALS)}
+            className="btn-ghost w-full text-sm"
+          >
+            Fill Demo Credentials
           </button>
         </form>
         <p className="mt-6 text-center text-sm text-gray-600">

@@ -57,6 +57,23 @@ export const invoicesApi = {
 // fires, and no bearer token is needed even when a session exists.
 export const publicApi = {
     getInvoice: (token) => unwrap(api.get(`/public/invoices/${token}`)),
+    listPitches: (params) => unwrap(api.get('/public/pitches', { params })),
+    getPitch: (id) => unwrap(api.get(`/public/pitches/${id}`)),
+    replyToPitch: (id, payload) => unwrap(api.post(`/public/pitches/${id}/replies`, payload)),
+    requestMeeting: (id, payload) => unwrap(api.post(`/public/pitches/${id}/meetings`, payload)),
+    pledgeFunding: (id, payload) => unwrap(api.post(`/public/pitches/${id}/fundings`, payload)),
+};
+
+// ---------- Pitch Deck (Authenticated Owner) ----------
+export const pitchesApi = {
+    mine: () => unwrap(api.get('/pitches/mine')),
+    create: (payload) => unwrap(api.post('/pitches', payload)),
+    update: (id, updates) => unwrap(api.patch(`/pitches/${id}`, updates)),
+    remove: (id) => unwrap(api.delete(`/pitches/${id}`)),
+    updateMeeting: (id, meetingId, status) =>
+        unwrap(api.patch(`/pitches/${id}/meetings/${meetingId}`, { status })),
+    updateFunding: (id, fundingId, status) =>
+        unwrap(api.patch(`/pitches/${id}/fundings/${fundingId}`, { status })),
 };
 
 // ---------- Expenses ----------

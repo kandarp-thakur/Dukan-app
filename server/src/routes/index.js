@@ -16,6 +16,7 @@ router.use('/dashboard', require('./dashboardRoutes'));
 router.use('/reports', require('./reportRoutes'));
 router.use('/users', require('./userRoutes'));
 router.use('/plans', require('./planRoutes'));
+router.use('/pitches', require('./pitchRoutes'));
 router.use('/public', require('./publicRoutes'));
 router.use('/config', require('./configRoutes'));
 

@@ -21,6 +21,9 @@ import Dashboard from './pages/Dashboard';
 import Reports from './pages/Reports';
 import PublicInvoice from './pages/PublicInvoice';
 import PublicLayout from './components/PublicLayout';
+import PitchDeckPublic from './pages/PitchDeckPublic';
+import PitchDetail from './pages/PitchDetail';
+import MyPitches from './pages/MyPitches';
 
 function ProtectedRoutes() {
   const { user, loading } = useAuth();
@@ -51,6 +54,7 @@ function ProtectedRoutes() {
         <Route path="/suppliers" element={<Suppliers />} />
         <Route path="/suppliers/:id" element={<SupplierDetail />} />
         <Route path="/products" element={<Products />} />
+        <Route path="/my-pitches" element={<MyPitches />} />
         <Route element={<RequireOwner />}>
           <Route path="/reports" element={<Reports />} />
           <Route path="/staff" element={<Staff />} />
@@ -72,6 +76,8 @@ export default function App() {
             <Route path="/" element={<Navigate to="/login" replace />} />
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
+            <Route path="/pitches" element={<PitchDeckPublic />} />
+            <Route path="/pitches/:id" element={<PitchDetail />} />
           </Route>
           <Route path="/i/:token" element={<PublicInvoice />} />
           <Route path="/*" element={<ProtectedRoutes />} />

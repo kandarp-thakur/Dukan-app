@@ -17,6 +17,7 @@ import {
   LogOut,
   Menu,
   X,
+  Presentation,
 } from 'lucide-react';
 
 const NAV_ITEMS = [
@@ -27,6 +28,7 @@ const NAV_ITEMS = [
   { to: '/customers', label: 'Customers', icon: Users },
   { to: '/suppliers', label: 'Suppliers', icon: Truck },
   { to: '/products', label: 'Products', icon: Package },
+  { to: '/my-pitches', label: 'Pitch Deck', icon: Presentation },
   { to: '/reports', label: 'Reports', icon: BarChart3, ownerOnly: true },
   { to: '/staff', label: 'Staff', icon: UserCog, ownerOnly: true },
   { to: '/settings', label: 'Settings', icon: Settings, ownerOnly: true },
